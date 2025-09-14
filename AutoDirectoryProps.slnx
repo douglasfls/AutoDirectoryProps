@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="AutoDirectoryProps.Tests/AutoDirectoryProps.Tests.csproj" />
+  <Project Path="AutoDirectoryProps/AutoDirectoryProps.csproj" />
+</Solution>
