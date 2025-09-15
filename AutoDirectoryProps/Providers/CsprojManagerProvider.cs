@@ -10,6 +10,8 @@ public interface ICsprojManagerProvider
     bool HasConflict(Reference[] references);
     void CleanBackup(string solutionPath);
     void CleanVersions(string csprojPath);
+    CommonPropertyGroup[] GetCommonAttributes(string path);
+    void RemoveCommonAttributesFromProjects(string[] csprojFilePaths, CommonPropertyGroup[] commonAttributes);
 }
 
 public sealed class CsprojManagerProvider : ICsprojManagerProvider
@@ -79,6 +81,47 @@ public sealed class CsprojManagerProvider : ICsprojManagerProvider
         if (hasChange)
             document.Save(csprojPath);
     }
-}
 
+    public CommonPropertyGroup[] GetCommonAttributes(string path)
+    {
+        var csProj = CsProject.FromXml(File.ReadAllText(path));
+        if (csProj is not { PropertyGroup: { } propertyGroups })
+            return [];
+
+        var result = new List<CommonPropertyGroup>();
+        foreach(var properties in typeof(PropertyGroup).GetProperties())
+        {
+            result.Add(new CommonPropertyGroup(properties.Name, properties.GetValue(csProj.PropertyGroup, null)?.ToString()));
+        }
+        return result.Where(p=> !string.IsNullOrEmpty(p.Value)).ToArray();
+    }
+
+    public void RemoveCommonAttributesFromProjects(string[] csprojFilePaths, CommonPropertyGroup[] commonAttributes)
+    {
+        foreach (var csprojFilePath in csprojFilePaths)
+        {
+            var hasChange = false;
+            var document = new XmlDocument();
+            document.Load(csprojFilePath);
+            var propertyGroups = document.SelectNodes("Project/PropertyGroup");
+            if (propertyGroups is null) continue;
+            
+            foreach (XmlElement propertyGroup in propertyGroups)
+            {
+                foreach (var commonAttribute in commonAttributes)
+                {
+                    var propertyNode = propertyGroup.SelectSingleNode(commonAttribute.PropertyName);
+                    if (propertyNode is not null && propertyNode.InnerText == commonAttribute.Value)
+                    {
+                        propertyGroup.RemoveChild(propertyNode);
+                        hasChange = true;
+                    }
+                }
+            }
+            if (hasChange)
+                document.Save(csprojFilePath);
+        }
+    }
+}
+public record CommonPropertyGroup(string PropertyName, string? Value);
 public record Reference(string Name, string Version);

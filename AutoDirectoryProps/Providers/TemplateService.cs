@@ -7,6 +7,7 @@ public interface ITemplateService
 {
     ErrorOr<bool> CreateFiles(string solutionDirectory, string fileName, bool force);
     void AddOrUpdateReferences(string solutionPath, string file, Reference[] allReferences);
+    void AddOrUpdateBuildPropertyGroup(string solutionDirectory, string directoryBuildFileName, CommonPropertyGroup[] commonAttributes);
 }
 
 public sealed class TemplateService : ITemplateService
@@ -54,6 +55,25 @@ public sealed class TemplateService : ITemplateService
             node.AppendChild(packageNode);
         }
 
+        document.Save(fullPath);
+    }
+
+    public void AddOrUpdateBuildPropertyGroup(string solutionDirectory, string directoryBuildFileName, CommonPropertyGroup[] commonPropertyGroups)
+    {
+        if (!commonPropertyGroups.Any()) return;
+        
+        var fullPath = Path.Combine(solutionDirectory, directoryBuildFileName);
+        var document = new XmlDocument();
+        document.Load(fullPath);
+        var node = document.SelectSingleNode("/Project/PropertyGroup");
+
+        foreach (var property in commonPropertyGroups)
+        {
+            XmlNode propertyNode = document.CreateElement(property.PropertyName);
+            propertyNode.InnerText = property.Value;
+            node.AppendChild(propertyNode);
+        }
+        
         document.Save(fullPath);
     }
 }

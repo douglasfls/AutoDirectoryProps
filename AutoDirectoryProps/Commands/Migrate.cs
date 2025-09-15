@@ -64,8 +64,17 @@ public sealed class Migrate
                 }
                 
                 ctx.Status("Setup Build Props...");
-                // Get common elements in all csproj
-                // Write to Directory.Build.props
+                var projectCommons = csprojFilePaths.Select(p => _csprojManagerProvider.GetCommonAttributes(p));
+                var commonAttributes = projectCommons
+                    .SelectMany(p => p)
+                    .Where(p => !string.IsNullOrEmpty(p.Value))
+                    .GroupBy(p => p.PropertyName)
+                    .Where(p => p.Count() == projectCommons.Count())
+                    .Select(p=>p.First())
+                    .ToArray();
+                
+                _templateService.AddOrUpdateBuildPropertyGroup(solutionDirectory, DirectoryBuildFileName, commonAttributes);
+                _csprojManagerProvider.RemoveCommonAttributesFromProjects(csprojFilePaths, commonAttributes);
                 
                 ctx.Status("Resolving package versions...");
                 var allReferences = references.SelectMany(p => p.Value).ToArray();
@@ -77,6 +86,12 @@ public sealed class Migrate
 
     private void ResolvePackageVersions(Reference[] allReferences, string solutionDirectory, string[] csprojFilePaths)
     {
+        if(allReferences.All(p=> string.IsNullOrEmpty(p.Version)))
+        {
+            AnsiConsole.MarkupLine("[yellow]No package versions found to migrate.[/]");
+            return;
+        }
+        
         if (_csprojManagerProvider.HasConflict(allReferences))
             allReferences = RequestUserToResolveConflicts(allReferences);
 
@@ -107,9 +122,14 @@ public sealed class Migrate
                 .Select(g => g.OrderByDescending(p => p.Version).First())
                 .ToArray(),
             SelectManuallyOption => allReferences
+                .Where(p=> !string.IsNullOrEmpty(p.Version))
                 .GroupBy(p => p.Name)
                 .Select(g =>
                 {
+                    var existingVersions = g.Select(p => p.Version).Distinct();
+                    if(existingVersions.Count() == 1)
+                        return new Reference(g.Key, existingVersions.First());
+                    
                     var version = AnsiConsole.Prompt(
                         new SelectionPrompt<string>()
                             .Title($"Select version for package [green]{g.Key}[/]:")

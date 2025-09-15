@@ -18,7 +18,7 @@ public class PropertyGroup {
     public string? Nullable { get; set; } 
 
     [XmlElement(ElementName="PackAsTool")] 
-    public List<bool>? PackAsTool { get; set; } 
+    public string? PackAsTool { get; set; } 
 
     [XmlElement(ElementName="ToolCommandName")] 
     public string? ToolCommandName { get; set; } 

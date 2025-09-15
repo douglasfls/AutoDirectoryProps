@@ -14,5 +14,6 @@ var app = builder.Build();
 app.AddCommands<Migrate>();
 app.AddCommands<Update>();
 app.AddCommands<Clean>();
+app.AddCommands<Restore>();
 
 await app.RunAsync();
