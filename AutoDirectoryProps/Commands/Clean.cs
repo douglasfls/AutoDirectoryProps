@@ -2,7 +2,7 @@ using AutoDirectoryProps.Providers;
 
 namespace AutoDirectoryProps.Commands;
 
-public class Clean
+public sealed class Clean
 {
     private readonly ISolutionManagerProvider _solutionManagerProvider;
     private readonly ICsprojManagerProvider _csprojManagerProvider;

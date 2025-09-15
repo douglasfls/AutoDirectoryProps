@@ -2,17 +2,20 @@ using AutoDirectoryProps.Providers;
 
 namespace AutoDirectoryProps.Commands;
 
-public class Migrate
+public sealed class Migrate
 {
     private readonly ITemplateService _templateService;
     private readonly ISolutionManagerProvider _solutionManagerProvider;
     private readonly ICsprojManagerProvider _csprojManagerProvider;
 
+    const string DirectoryPackagesFileName = "Directory.Packages.props";
+    const string DirectoryBuildFileName = "Directory.Build.props";
+
     const string LatestVersionOption = "Migrate all to latest version";
     const string SelectManuallyOption = "Select versions manually";
     const string AbortMigrationOption = "Abort migration";
-    
-    public Migrate(ISolutionManagerProvider solutionManagerProvider, 
+
+    public Migrate(ISolutionManagerProvider solutionManagerProvider,
         ICsprojManagerProvider csprojManagerProvider,
         ITemplateService templateService)
     {
@@ -40,9 +43,11 @@ public class Migrate
                     return;
                 }
                 var solutionDirectory = Path.GetDirectoryName(solutionPath.Value)!;
+
                 ctx.Status("Creating Directory.Build.props and Directory.Packages.props...");
-                //_templateService.CreateFiles(solutionDirectory, "Directory.Build.props", force);
-                _templateService.CreateFiles(solutionDirectory, "Directory.Packages.props", force);
+                _templateService.CreateFiles(solutionDirectory, DirectoryBuildFileName, force);
+                _templateService.CreateFiles(solutionDirectory, DirectoryPackagesFileName, force);
+
                 ctx.Status("Analyzing projects...");
                 var csprojFilePaths = _solutionManagerProvider.LocateCsprojFilesFromSolution(solutionPath.Value);
                 var references =
@@ -54,34 +59,41 @@ public class Migrate
                     {
                         AnsiConsole.MarkupLine($"[red]{error.Description}[/]");
                     }
+
                     return;
                 }
-
-                var allReferences = references.SelectMany(p => p.Value).ToArray();
+                
+                ctx.Status("Setup Build Props...");
+                // Get common elements in all csproj
+                // Write to Directory.Build.props
                 
                 ctx.Status("Resolving package versions...");
-                
-                if (_csprojManagerProvider.HasConflict(allReferences))
-                    allReferences = RequestUserToResolveConflicts(allReferences);
-                
-                foreach (var reference in allReferences)
-                {
-                    AnsiConsole.WriteLine(reference.ToString());
-                }
+                var allReferences = references.SelectMany(p => p.Value).ToArray();
+                ResolvePackageVersions(allReferences, solutionDirectory, csprojFilePaths);
 
-                _templateService.AddOrUpdateReferences(solutionDirectory, "Directory.Packages.props", allReferences);
-                foreach (var csprojPath in csprojFilePaths)
-                {
-                    _csprojManagerProvider.CleanVersions(csprojPath);
-                }
-
-                if (autoClean)
-                {
-                    _csprojManagerProvider.CleanBackup(solutionPath.Value);
-                }
+                ctx.Status("Clean Backups...");
+                CleanBackups(autoClean, solutionPath);
             });
 
-    private Reference[] RequestUserToResolveConflicts(Reference[] allReferences)
+    private void ResolvePackageVersions(Reference[] allReferences, string solutionDirectory, string[] csprojFilePaths)
+    {
+        if (_csprojManagerProvider.HasConflict(allReferences))
+            allReferences = RequestUserToResolveConflicts(allReferences);
+
+        _templateService.AddOrUpdateReferences(solutionDirectory, DirectoryPackagesFileName, allReferences);
+        foreach (var csprojPath in csprojFilePaths)
+        {
+            _csprojManagerProvider.CleanVersions(csprojPath);
+        }
+    }
+
+    private void CleanBackups(bool autoClean, ErrorOr<string> solutionPath)
+    {
+        if (!autoClean) return;
+        _csprojManagerProvider.CleanBackup(solutionPath.Value);
+    }
+
+    private static Reference[] RequestUserToResolveConflicts(Reference[] allReferences)
     {
         var result = AnsiConsole.Prompt(
             new SelectionPrompt<string>()

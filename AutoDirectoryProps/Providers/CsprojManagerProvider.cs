@@ -12,7 +12,7 @@ public interface ICsprojManagerProvider
     void CleanVersions(string csprojPath);
 }
 
-public class CsprojManagerProvider : ICsprojManagerProvider
+public sealed class CsprojManagerProvider : ICsprojManagerProvider
 {
     private readonly IDirectoryProvider _directoryProvider;
     private readonly IFileProvider _fileProvider;
@@ -48,42 +48,7 @@ public class CsprojManagerProvider : ICsprojManagerProvider
         => references
             .GroupBy(p=> p.Name)
             .Any(g=> g.Count() > 1);
-    
-    public bool ValidateVersions(IEnumerable<Reference> references)
-    {
-        var referenceGroup = references
-            .DistinctBy(p => p.Name)
-            .GroupBy(p => p.Name);
-        
-        if (referenceGroup.Any(p => p.Count() > 1))
-        {
-            AnsiConsole.WriteLine("Conflicting package versions found:");
-            foreach (var group in referenceGroup.Where(p => p.Count() > 1))
-            {
-                AnsiConsole.WriteLine($"Package: {group.Key}");
-                foreach (var reference in group)
-                {
-                    AnsiConsole.WriteLine($" - Version: {reference.Version}");
-                }
-            }
-            var confirmation = AnsiConsole.Prompt(
-                new TextPrompt<bool>("Do you want to migrate all to latest?")
-                    .AddChoice(true)
-                    .AddChoice(false)
-                    .DefaultValue(true)
-                    .WithConverter(choice => choice ? "Y" : "n"));
 
-            AnsiConsole.WriteLine(confirmation);
-            
-            return confirmation;
-        }
-        else
-        {
-            AnsiConsole.WriteLine("No conflicting package versions found.");
-            return true;
-        }
-    }
-    
     public void CleanBackup(string solutionPath)
     {
         var solutionDirectory = Path.GetDirectoryName(solutionPath)!;
@@ -98,6 +63,7 @@ public class CsprojManagerProvider : ICsprojManagerProvider
 
     public void CleanVersions(string csprojPath)
     {
+        var hasChange = false;
         _fileProvider.Copy(csprojPath, $"{csprojPath}.backup", true);
         var document = new XmlDocument();
         document.Load(csprojPath);
@@ -107,9 +73,11 @@ public class CsprojManagerProvider : ICsprojManagerProvider
             if (packageReference.HasAttribute("Version"))
             {
                 packageReference.RemoveAttribute("Version");
+                hasChange = true;
             }
         }
-        document.Save(csprojPath);
+        if (hasChange)
+            document.Save(csprojPath);
     }
 }
 

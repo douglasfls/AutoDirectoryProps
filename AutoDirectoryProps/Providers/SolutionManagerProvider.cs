@@ -1,4 +1,5 @@
 using AutoDirectoryProps.XmlModels;
+
 namespace AutoDirectoryProps.Providers;
 
 public interface ISolutionManagerProvider
@@ -19,22 +20,23 @@ public class SolutionManagerProvider : ISolutionManagerProvider
         _directoryProvider = directoryProvider;
         _fileProvider = fileProvider;
     }
-    
+
     private bool IsSolution(string path) =>
         path.EndsWith(".sln", StringComparison.OrdinalIgnoreCase) ||
         path.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase);
-    
+
     public string[] LocateCsprojFilesFromSolution(string solutionPath)
     {
-        if(solutionPath.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase))
+        if (solutionPath.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase))
         {
             var slnxContent = _fileProvider.ReadAllText(solutionPath);
             var solution = Solution.Load(slnxContent);
             return solution
                 .Folder
-                .SelectMany(p=>p.Project.Select(o=> Path.Combine(Path.GetDirectoryName(solutionPath), o.Path)))
+                .SelectMany(p => p.Project.Select(o => Path.Combine(Path.GetDirectoryName(solutionPath), o.Path)))
                 .ToArray();
         }
+
         var slnContent = _fileProvider.ReadAllLines(solutionPath);
         var projectLines = slnContent
             .Where(line => line.StartsWith("Project(", StringComparison.OrdinalIgnoreCase))
@@ -46,7 +48,7 @@ public class SolutionManagerProvider : ISolutionManagerProvider
             .ToArray();
         return csprojPaths;
     }
-    
+
     public ErrorOr<string> GetSolutionFile(string solution)
     {
         if (string.IsNullOrEmpty(solution))
@@ -59,7 +61,8 @@ public class SolutionManagerProvider : ISolutionManagerProvider
                 case 0:
                     return Error.NotFound("NoSolution", "No solution file found in the current directory.");
                 case > 1:
-                    return Error.Conflict("MultipleSolutions", "Multiple solution files found. Please specify one using the -s option.");
+                    return Error.Conflict("MultipleSolutions",
+                        "Multiple solution files found. Please specify one using the -s option.");
                 default:
                     return slnFiles[0];
             }
@@ -79,4 +82,3 @@ public class SolutionManagerProvider : ISolutionManagerProvider
         return fullPath;
     }
 }
-

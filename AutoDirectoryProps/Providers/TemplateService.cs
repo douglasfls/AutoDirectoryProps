@@ -17,13 +17,14 @@ public sealed class TemplateService : ITemplateService
     {
         _fileProvider = fileProvider;
     }
-    
+
     public ErrorOr<bool> CreateFiles(string solutionDirectory, string fileName, bool force)
     {
         if (_fileProvider.Exists(Path.Combine(solutionDirectory, fileName)) && !force)
         {
             return Error.Conflict("FileConflict", $"File {fileName} already exists. Use -f to force overwrite.");
         }
+
         // Read embbed files
         var assembly = Assembly.GetExecutingAssembly();
         var resourceName = $"AutoDirectoryProps.Templates.{fileName}";
@@ -52,6 +53,7 @@ public sealed class TemplateService : ITemplateService
             packageNode.Attributes.Append(versionAttr);
             node.AppendChild(packageNode);
         }
+
         document.Save(fullPath);
     }
 }

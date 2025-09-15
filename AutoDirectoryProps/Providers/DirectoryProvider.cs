@@ -8,9 +8,10 @@ public interface IDirectoryProvider
 
 public sealed class DirectoryProvider : IDirectoryProvider
 {
-    public string[] GetFiles(string directoryPath, string searchPattern) 
+    public string[] GetFiles(string directoryPath, string searchPattern)
         => Directory.GetFiles(directoryPath, searchPattern);
-    
-    public string[] GetFiles(string directoryPath, string searchPattern, bool recursive) 
-        => Directory.GetFiles(directoryPath, searchPattern, recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly);
+
+    public string[] GetFiles(string directoryPath, string searchPattern, bool recursive)
+        => Directory.GetFiles(directoryPath, searchPattern,
+            recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly);
 }
